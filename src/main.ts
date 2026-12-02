@@ -173,9 +173,12 @@ function desenhar(): void {
   const rolagem = window.scrollY;
   app.replaceChildren(
     h('header', { className: 'topo' },
-      h('div', {},
-        h('h1', {}, 'Editor de Reels'),
-        h('p', { className: 'sub' }, 'Monte um Reels vertical a partir do seu roteiro. Os vídeos não saem do seu aparelho.')),
+      h('div', { className: 'marca' },
+        h('img', { src: './logo.png', alt: 'Victor Elias', className: 'logo' }),
+        h('div', {},
+          h('p', { className: 'sobretitulo' }, 'Studio'),
+          h('h1', {}, 'Reels'),
+          h('p', { className: 'sub' }, 'Do roteiro ao vídeo vertical. Seus vídeos não saem do seu aparelho.'))),
       h('div', { className: 'acoes' },
         h('button', { className: 'secundario', onclick: () => confirm('Trocar pelo roteiro "O Recomeço"? O roteiro atual será substituído.') && mudarProjeto(() => { projeto = roteiroExemplo(); }) }, 'Roteiro de exemplo'),
         h('button', { className: 'secundario', onclick: () => confirm('Começar um roteiro vazio? O roteiro atual será substituído.') && mudarProjeto(() => { projeto = projetoVazio(); }) }, 'Roteiro vazio'))),
