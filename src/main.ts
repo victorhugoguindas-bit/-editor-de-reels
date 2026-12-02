@@ -1,8 +1,8 @@
 import './estilo.css';
 import { analisar, cancelar, miniatura, renderizar } from './motor';
 import { planejar } from './montagem';
-import { novoId, projetoVazio, roteiroExemplo } from './roteiro';
-import type { Bloco, Cena, Clipe, Posicao, Projeto } from './tipos';
+import { lerRoteiro, normalizarProjeto, novoBloco, novoId, projetoVazio, roteiroExemplo } from './roteiro';
+import type { Bloco, Cena, Clipe, Contexto, Posicao, Projeto } from './tipos';
 
 const CHAVE_SALVO = 'editor-de-reels:projeto';
 
@@ -15,13 +15,14 @@ let resultado: { url: string; tamanho: number } | null = null;
 let progresso = { etapa: '', fracao: 0 };
 let erroExportacao = '';
 const miniaturasCena = new Map<string, string | null>();
+let roteiroColado = '';
 
 function lerProjetoSalvo(): Projeto | null {
   try {
     const bruto = localStorage.getItem(CHAVE_SALVO);
     if (!bruto) return null;
     const dados = JSON.parse(bruto) as Projeto;
-    return Array.isArray(dados?.blocos) ? dados : null;
+    return Array.isArray(dados?.blocos) ? normalizarProjeto(dados) : null;
   } catch {
     return null;
   }
@@ -93,6 +94,25 @@ async function definirNarracao(arquivos: FileList | null): Promise<void> {
   desenhar();
 }
 
+function aplicarRoteiro(): void {
+  const lido = lerRoteiro(roteiroColado);
+  if (lido.blocos.length === 0) {
+    alert('Não encontrei blocos. Marque cada parte com o tempo, por exemplo: [00:00 - 00:08] A pausa, e depois "Cenas:" e "Narração:".');
+    return;
+  }
+  const comCenas = projeto.blocos.some((b) => b.cenas.length > 0);
+  if (comCenas && !confirm(`Encontrei ${lido.blocos.length} blocos. Substituir os blocos atuais? As cenas já escolhidas ficam nos blocos de mesma posição.`)) return;
+  mudarProjeto(() => {
+    lido.blocos.forEach((b, i) => { b.cenas = projeto.blocos[i]?.cenas ?? []; });
+    projeto.blocos = lido.blocos;
+    if (lido.nome) projeto.nome = lido.nome;
+    if (lido.tom && !projeto.contexto.tom) projeto.contexto.tom = lido.tom;
+  });
+  roteiroColado = '';
+  desenhar();
+  document.getElementById('montagem')?.scrollIntoView({ behavior: 'smooth' });
+}
+
 function mudarProjeto(mudanca: () => void, redesenhar = true): void {
   mudanca();
   salvar();
@@ -160,6 +180,7 @@ function desenhar(): void {
         h('button', { className: 'secundario', onclick: () => confirm('Trocar pelo roteiro "O Recomeço"? O roteiro atual será substituído.') && mudarProjeto(() => { projeto = roteiroExemplo(); }) }, 'Roteiro de exemplo'),
         h('button', { className: 'secundario', onclick: () => confirm('Começar um roteiro vazio? O roteiro atual será substituído.') && mudarProjeto(() => { projeto = projetoVazio(); }) }, 'Roteiro vazio'))),
     secaoVideos(),
+    secaoContexto(),
     secaoRoteiro(),
     secaoNarracao(),
     secaoExportar(),
@@ -183,13 +204,36 @@ function secaoVideos(): HTMLElement {
   );
 }
 
-function secaoRoteiro(): HTMLElement {
+function campoContexto(rotulo: string, chave: keyof Contexto, dica: string): HTMLElement {
+  return h('label', { className: 'campo largo' }, rotulo,
+    h('textarea', { rows: 2, value: projeto.contexto[chave], placeholder: dica,
+      oninput: (e: Event) => mudarProjeto(() => { projeto.contexto[chave] = (e.target as HTMLTextAreaElement).value; }, false) }));
+}
+
+function secaoContexto(): HTMLElement {
   return h('section', {},
-    h('h2', {}, h('span', { className: 'num' }, '2'), 'Roteiro e cenas'),
-    h('label', { className: 'campo' }, 'Nome do vídeo',
-      h('input', { value: projeto.nome, oninput: (e: Event) => mudarProjeto(() => { projeto.nome = (e.target as HTMLInputElement).value; }, false) })),
+    h('h2', {}, h('span', { className: 'num' }, '2'), 'Contexto e roteiro'),
+    h('div', { className: 'linha' },
+      h('label', { className: 'campo largo' }, 'Nome do vídeo',
+        h('input', { value: projeto.nome, oninput: (e: Event) => mudarProjeto(() => { projeto.nome = (e.target as HTMLInputElement).value; }, false) })),
+      campoContexto('Objetivo', 'objetivo', 'Para que serve este vídeo?'),
+      campoContexto('Público', 'publico', 'Para quem é este vídeo?'),
+      campoContexto('Tom e estilo', 'tom', 'Ex.: cinematográfico, inspirador, ritmo rápido')),
+    h('label', { className: 'campo largo' }, 'Colar roteiro',
+      h('textarea', { rows: 8, value: roteiroColado,
+        placeholder: '[00:00 - 00:08] A pausa\n * Cenas: você caminhando, pensativo...\n * Narração: "A vida não é uma linha reta..."',
+        oninput: (e: Event) => { roteiroColado = (e.target as HTMLTextAreaElement).value; } })),
+    h('p', { className: 'dica' }, 'Cada parte começa com o tempo entre colchetes. O app separa os blocos, a duração, as cenas pedidas, a narração e o texto na tela.'),
+    h('button', { className: 'secundario', onclick: aplicarRoteiro }, 'Separar em blocos'),
+  );
+}
+
+function secaoRoteiro(): HTMLElement {
+  return h('section', { id: 'montagem' },
+    h('h2', {}, h('span', { className: 'num' }, '3'), 'Montagem'),
+    h('p', { className: 'dica' }, 'Para cada bloco, escolha as cenas dos seus vídeos.'),
     ...projeto.blocos.map((b, i) => cartaoBloco(b, i)),
-    h('button', { className: 'secundario', onclick: () => mudarProjeto(() => projeto.blocos.push({ id: novoId(), titulo: `Bloco ${projeto.blocos.length + 1}`, duracao: 8, narracao: '', textoTela: '', posicao: 'baixo', cenas: [] })) }, '+ Bloco'),
+    h('button', { className: 'secundario', onclick: () => mudarProjeto(() => projeto.blocos.push(novoBloco(`Bloco ${projeto.blocos.length + 1}`, 8))) }, '+ Bloco'),
   );
 }
 
@@ -212,6 +256,7 @@ function cartaoBloco(b: Bloco, i: number): HTMLElement {
       h('label', { className: 'campo curto' }, 'Posição',
         h('select', { onchange: (e: Event) => mudarProjeto(() => { b.posicao = (e.target as HTMLSelectElement).value as Posicao; }, false) },
           ...(['topo', 'centro', 'baixo'] as const).map((p) => h('option', { value: p, selected: b.posicao === p }, p))))),
+    b.planoCenas && h('p', { className: 'plano' }, h('strong', {}, 'O roteiro pede: '), b.planoCenas),
     h('details', {},
       h('summary', {}, 'Narração deste bloco'),
       h('textarea', { rows: 3, value: b.narracao, oninput: (e: Event) => mudarProjeto(() => { b.narracao = (e.target as HTMLTextAreaElement).value; }, false) })),
@@ -245,7 +290,7 @@ function linhaCena(b: Bloco, c: Cena, j: number): HTMLElement {
 
 function secaoNarracao(): HTMLElement {
   return h('section', {},
-    h('h2', {}, h('span', { className: 'num' }, '3'), 'Narração'),
+    h('h2', {}, h('span', { className: 'num' }, '4'), 'Narração'),
     h('p', { className: 'dica' }, 'Grave o texto inteiro de uma vez, num lugar silencioso. Pode ser áudio ou vídeo; só o som é usado. Sem narração, o Reels sai sem som e você coloca a música no Instagram.'),
     h('label', { className: 'envio' },
       h('input', { type: 'file', accept: 'audio/*,video/*,.m4a,.mov', onchange: (e: Event) => definirNarracao((e.target as HTMLInputElement).files) }),
@@ -264,7 +309,7 @@ function secaoExportar(): HTMLElement {
       : `A narração (${seg(narracao.duracao)}) acaba antes do vídeo (${seg(plano.duracaoTotal)}); o fim fica sem voz.`);
   }
   return h('section', { id: 'exportar' },
-    h('h2', {}, h('span', { className: 'num' }, '4'), 'Exportar'),
+    h('h2', {}, h('span', { className: 'num' }, '5'), 'Exportar'),
     h('p', { id: 'resumo' }, resumoTexto()),
     plano.erros.length > 0 && h('ul', { className: 'erros' }, ...plano.erros.map((e) => h('li', {}, e))),
     avisos.length > 0 && h('ul', { className: 'avisos' }, ...avisos.map((e) => h('li', {}, e))),

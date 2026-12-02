@@ -75,3 +75,6 @@ details textarea { margin-top: 6px; }
   .campo.curto { flex: 1 1 calc(50% - 10px); }
   .bloco-topo { flex-wrap: wrap; }
 }
+.campo.largo { flex: 1 1 100%; }
+.plano { margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; background: #111113; color: var(--suave); font-size: 13px; }
+.plano strong { color: var(--ouro); font-weight: 600; }

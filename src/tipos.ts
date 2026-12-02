@@ -28,12 +28,21 @@ export interface Bloco {
   titulo: string;
   duracao: number;
   narracao: string;
+  /** O que o roteiro pede que apareça na tela (orientação para escolher as cenas). */
+  planoCenas: string;
   textoTela: string;
   posicao: Posicao;
   cenas: Cena[];
 }
 
+export interface Contexto {
+  objetivo: string;
+  publico: string;
+  tom: string;
+}
+
 export interface Projeto {
   nome: string;
+  contexto: Contexto;
   blocos: Bloco[];
 }
