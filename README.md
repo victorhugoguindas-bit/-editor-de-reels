@@ -1,5 +1,7 @@
 # Editor de Reels
 
+**Abrir o app:** https://victorhugoguindas-bit.github.io/-editor-de-reels/
+
 Site que monta um Reels vertical (1080×1920) a partir de um roteiro, direto no navegador.
 Os vídeos não são enviados para nenhum servidor: tudo roda no aparelho, com o FFmpeg compilado para a web (ffmpeg.wasm).
 
@@ -16,7 +18,7 @@ O roteiro fica salvo no navegador. Os vídeos não: ao voltar, envie os mesmos a
 npm ci
 npm run dev
 ```
-`npm run build` gera o site estático em `dist/`, que pode ser publicado em qualquer hospedagem estática (ex.: GitHub Pages).
+`npm run build` gera o site estático em `dist/`. A cada envio para `main`, o GitHub Actions publica o site no GitHub Pages (`.github/workflows/publicar.yml`).
 
 ## Medido até agora
 Teste com 5 vídeos de iPhone (HEVC) e o roteiro de exemplo de 60 s, num Chromium sem placa de vídeo:
